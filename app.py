@@ -1,128 +1,107 @@
 import streamlit as st
-import streamlit as st
-
-# Attractive title
-st.markdown(
-    """
-    <h1 style='text-align: center;
-               font-size: 60px;
-               font-weight: bold;
-               background: linear-gradient(90deg, #ff00ff, #00ffff);
-               -webkit-background-clip: text;
-               -webkit-text-fill-color: transparent;
-               font-family: Arial, sans-serif;'>
-        Should I Bunk
-    </h1>
-    """,
-    unsafe_allow_html=True
-)
-
-# Your other Streamlit code starts here
-st.write("Welcome to the app!")
-
 import pandas as pd
-from sklearn.tree import DecisionTreeClassifier
+import random
 
-# ------------------ Page & Style ------------------ #
-st.set_page_config(page_title="Should I Bunk?", layout="centered")
-
-custom_css = """
+# ----- Custom CSS for SHINING Headings -----
+st.markdown("""
     <style>
-    /* Hide Streamlit default header/footer */
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
-    header {visibility: hidden;}
-
-    /* Custom scrollable dropdown scrollbar */
-    div[data-baseweb="select"] > div {
-        max-height: 200px;
-        overflow-y: auto;
-    }
-    ::-webkit-scrollbar {
-        width: 8px;
-    }
-    ::-webkit-scrollbar-thumb {
-        background: #4CAF50;
-        border-radius: 10px;
-    }
-    ::-webkit-scrollbar-track {
-        background: #f0f0f0;
-    }
+        .shine {
+            font-size: 48px;
+            font-weight: 800;
+            text-align: center;
+            color: #a259f7;
+            margin-bottom: 0px;
+            text-shadow: 0 0 10px #a259f7, 0 0 20px #a259f7, 0 0 40px #1dcaff, 0 0 80px #1dcaff;
+        }
+        .shine-secondary {
+            font-size: 32px;
+            font-weight: 700;
+            text-align: center;
+            color: #fff;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px #1dcaff, 0 0 20px #a259f7;
+        }
+        .result {
+            font-size:20px;
+            font-weight:600;
+            margin-top:15px;
+        }
     </style>
-"""
-st.markdown(custom_css, unsafe_allow_html=True)
+""", unsafe_allow_html=True)
 
-# ------------------ Data Preparation ------------------ #
-df = pd.read_csv("attendance.csv")
-df['Attendance_Status_Clean'] = df['Attendance_Status'].str.strip().str.lower()
+# ----- Shining Headings -----
+st.markdown('<div class="shine">Should I Bunk?</div>', unsafe_allow_html=True)
+st.markdown('<div class="shine-secondary">Attendance Assistant</div>', unsafe_allow_html=True)
 
-present_statuses = ['present', 'late']
-leave_statuses = ['excused', 'left early']
 
-attendance_summary = df.groupby('Student_ID').agg(
-    Total_Classes=('Attendance_Status_Clean', 'count'),
-    Classes_Present=('Attendance_Status_Clean', lambda x: x.isin(present_statuses).sum()),
-    Leaves_Taken=('Attendance_Status_Clean', lambda x: x.isin(leave_statuses).sum())
-)
+# ----- Description -----
+st.write("A smart assistant to guide your attendance decisions")
+st.write("")  # Just for space
 
-attendance_summary['Leaves_Taken'] = attendance_summary['Leaves_Taken'].fillna(0)
-attendance_summary['Effective_Total'] = attendance_summary['Total_Classes'] - attendance_summary['Leaves_Taken']
-attendance_summary['Effective_Attendance%'] = (
-    attendance_summary['Classes_Present'] / attendance_summary['Effective_Total']
-) * 100
-attendance_summary['Should_Bunk'] = attendance_summary['Effective_Attendance%'].apply(
-    lambda x: 'No' if x < 75 else 'Yes'
-)
+# ----- Attendance Info -----
+with st.expander("ℹ️ Your Attendance Info"):
+    total_classes = st.number_input("Total Classes", min_value=0, value=0)
+    classes_attended = st.number_input("Classes Attended", min_value=0, value=0)
+    leaves_taken = st.number_input("Leaves Taken (Excused/Left Early)", min_value=0, value=0)
 
-# ------------------ Model Training ------------------ #
-X = attendance_summary[["Effective_Attendance%", "Total_Classes", "Classes_Present", "Leaves_Taken"]]
-y = attendance_summary["Should_Bunk"]
+# ----- Attendance Calculations -----
+if total_classes > 0:
+    attendance_pct = (classes_attended / total_classes) * 100
+else:
+    attendance_pct = 0
 
-model = DecisionTreeClassifier()
-model.fit(X, y)
+# ----- Progress Bar and Slider -----
+st.markdown("### Attendance Progress")
+st.progress(attendance_pct / 100)
 
-# ------------------ UI ------------------ #
-#st.markdown("<h1 style='text-align:center; color:#4CAF50;'>🎓 Should I Bunk?</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:gray;'>A smart assistant to guide your attendance decisions</p>", unsafe_allow_html=True)
-st.markdown("---")
+st.markdown(f'**Attendance Percentage:** {attendance_pct:.1f}%')
 
-st.subheader("📥 Your Attendance Info")
+required_pct = st.slider('Enter required minimum attendance (%)', 0, 100, 75)
 
-# ✅ Use scrollable dropdowns instead of sliders
-total_classes = st.selectbox("📚 Total Classes", options=list(range(0, 101)))
-classes_present = st.selectbox("✅ Classes Attended", options=list(range(0, total_classes + 1)))
-leaves_taken = st.selectbox("📝 Leaves Taken (Excused/Left Early)", options=list(range(0, total_classes - classes_present + 1)))
-
-# 🔘 Predict
-if st.button("🔍 Check My Prediction"):
-    effective_total = total_classes - leaves_taken
-    if effective_total <= 0:
-        st.error("❗ Leaves cannot exceed total classes.")
+# ----- Prediction/Advice Button -----
+if st.button('🔍 Check My Prediction'):
+    if total_classes == 0:
+        st.markdown('<div class="result">❗ Please enter valid number of classes.</div>', unsafe_allow_html=True)
+    elif attendance_pct < required_pct:
+        st.markdown('<div class="result">⚠️ You should not bunk! Your attendance is below required threshold.</div>', unsafe_allow_html=True)
+    elif attendance_pct >= required_pct + 10:
+        st.markdown('<div class="result">🎉 You are safe to bunk! Relax!</div>', unsafe_allow_html=True)
+        st.balloons()
     else:
-        attendance_percent = (classes_present / effective_total) * 100
-        prediction = model.predict([[attendance_percent, total_classes, classes_present, leaves_taken]])
-        
-        st.markdown(f"<h4>📊 Your Effective Attendance: <span style='color:#2196F3'>{attendance_percent:.2f}%</span></h4>", unsafe_allow_html=True)
-        
-        if prediction[0] == "Yes":
-         st.success("✅ You're currently safe to skip a class.")
+        st.markdown('<div class="result">🙂 Attend today if possible. You\'re close to the required percentage.</div>', unsafe_allow_html=True)
 
-         st.markdown("""
-         <blockquote style='color: #444; font-style: italic; border-left: 4px solid #4CAF50; padding-left: 10px;'>
-         “Balance is not better time management, but better boundary management.”<br>— Betsy Jacobson
-         </blockquote>
-         """, unsafe_allow_html=True)
+# ----- Attendance Forecast -----
+if total_classes > 0 and required_pct > 0:
+    max_bunks_left = int(
+        (classes_attended - required_pct/100 * total_classes)
+        / (required_pct/100)
+    )
+    if max_bunks_left < 0:
+        max_bunks_left = 0
+    st.info(f"You can safely bunk approximately {max_bunks_left} more classes and remain above {required_pct}% attendance.")
 
-        else:
-            st.warning("⚠️ You are below the safe attendance threshold (75%). Don't skip!")
+# ----- Motivational Messages -----
+messages = [
+    "Keep it up! You're on track.",
+    "Do your best—bunk responsibly 🙂",
+    "Balance is key—don't risk it!",
+    "Great going! 🎉",
+    "Every bunk counts—use them wisely!"
+]
 
-            st.markdown("""
-            <blockquote style='color: #555; font-style: italic; border-left: 4px solid #FF4B4B; padding-left: 10px;'>
-            “Success is the sum of small efforts, repeated day in and day out.”<br>— Robert Collier
-            </blockquote>
-            """, unsafe_allow_html=True)
+if st.button("Get Motivation"):
+    st.success(random.choice(messages))
 
+# ----- Download Attendance Report -----
+if st.button('Download My Attendance Report'):
+    df = pd.DataFrame({
+        'Total Classes':[total_classes],
+        'Classes Attended':[classes_attended],
+        'Leaves Taken':[leaves_taken],
+        'Attendance Percentage':[attendance_pct]
+    })
+    st.download_button('Download CSV', df.to_csv(index=False), 'attendance_report.csv')
 
-# Footer
+# ----- Footer -----
 st.markdown("---")
-st.markdown("<p style='text-align:center; font-size:13px; color:#999;'>Built with ❤️ using Streamlit</p>", unsafe_allow_html=True)
+st.markdown("<center><span style='color:#B2B2B2;'>Made with ❤️ using Streamlit</span></center>", unsafe_allow_html=True)
